@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tre Xanh SSA &amp; FB Tracker</title>
+<style>
+  :root {
+    --ink:#16211b; --muted:#5d6b64; --soft:#8a968f; --line:#e1e7e3; --bg:#f3f5f4; --card:#fff;
+    --green:#1f6f43; --green-bg:#e6f2eb; --amber:#9a5800; --amber-bg:#fdf0dc;
+    --blue:#2457a6; --blue-bg:#e7eefa; --red:#b42318; --red-bg:#fdeceb;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:720px; margin:0 auto; padding:0 16px 56px; }
+  header { padding:22px 0 14px; display:flex; align-items:flex-start; gap:12px; }
+  .brand { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--green); }
+  h1 { font-size:22px; margin:4px 0 2px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .top { margin-left:auto; display:flex; gap:8px; }
+  .refresh { padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font:inherit; font-size:14px; cursor:pointer; }
+  select, button, input, textarea { font:inherit; }
+
+  .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:6px 0 10px; }
+  .tile { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; text-align:left; cursor:pointer; color:var(--ink); }
+  .tile .n { font-size:26px; font-weight:700; line-height:1.1; }
+  .tile .l { font-size:13px; color:var(--muted); margin-top:2px; }
+  .tile.ret .n { color:var(--green); } .tile.fb .n { color:var(--amber); } .tile.ic .n { color:var(--blue); }
+  .tile.on { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+  .tile.zero .n { color:var(--soft); }
+  .bar { display:flex; gap:8px; align-items:center; margin-bottom:4px; }
+  .bar select { padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .bar .showing { font-size:13px; color:var(--muted); }
+  .bar .clear { background:none; border:none; color:var(--green); cursor:pointer; font-size:13px; text-decoration:underline; padding:0; }
+
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:24px 0 10px; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  h2 .count { background:#e4e9e6; color:var(--muted); border-radius:999px; padding:1px 8px; font-size:11px; }
+  h2.overdue { color:var(--red); } h2.overdue .count { background:var(--red-bg); color:var(--red); }
+
+  .card { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--green); border-radius:12px; padding:14px 16px; margin-bottom:10px; box-shadow:0 1px 2px rgba(22,33,27,.04); }
+  .card.k-fb { border-left-color:var(--amber); }
+  .card.k-ic { border-left-color:var(--blue); }
+  .card.k-over { border-left-color:var(--red); }
+  .badges { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .badge { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:4px 9px; border-radius:6px; }
+  .badge.ret { background:var(--green-bg); color:var(--green); }
+  .badge.fb { background:var(--amber-bg); color:var(--amber); }
+  .badge.ic { background:var(--blue-bg); color:var(--blue); }
+  .badge.over { background:var(--red-bg); color:var(--red); }
+  .head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .name { font-size:18px; font-weight:700; line-height:1.25; }
+  .code { font-size:13px; color:var(--muted); margin-top:2px; }
+  .sess { flex:none; text-align:right; }
+  .sess .course { display:inline-block; font-weight:700; font-size:15px; background:#eef2f0; border:1px solid var(--line); border-radius:8px; padding:4px 10px; white-space:nowrap; }
+  .sess .course span { color:var(--muted); font-weight:600; margin:0 4px; }
+  .when { margin-top:10px; font-size:14px; font-weight:600; }
+  .when.over { color:var(--red); }
+  .when .plain { font-weight:400; color:var(--muted); }
+  .todo { margin:12px 0 0; padding:10px 12px; background:#f7f9f8; border-radius:8px; font-size:14px; }
+  .todo .t { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .todo ol { margin:0; padding-left:20px; }
+  .todo li { margin:3px 0; }
+  .who { font-size:12px; color:var(--muted); margin-top:8px; }
+  .actions { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  .btn { padding:9px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); text-decoration:none; font-size:14px; font-weight:600; cursor:pointer; display:inline-block; }
+  .btn.primary { background:var(--green); border-color:var(--green); color:#fff; }
+  .btn.blue { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .btn[disabled] { opacity:.6; cursor:default; }
+  .form { margin-top:12px; display:none; border-top:1px solid var(--line); padding-top:12px; }
+  .form label.f { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
+  .form input[type=url], .form textarea { width:100%; padding:9px 10px; border:1px solid #cfd8d3; border-radius:8px; font-size:14px; background:#fff; }
+  .form textarea { min-height:60px; resize:vertical; }
+  .hint { font-size:12px; color:var(--muted); margin:6px 0; }
+  .done { color:var(--green); font-size:14px; font-weight:600; margin-top:10px; }
+  .done a { color:var(--green); margin-left:10px; cursor:pointer; text-decoration:underline; font-weight:400; }
+  .err { color:var(--red); font-size:13px; margin-top:8px; }
+  .empty, .msg { text-align:center; color:var(--muted); padding:44px 0; }
+  .empty b { display:block; color:var(--ink); font-size:16px; margin-bottom:4px; }
+  .signin { background:#fff; border:1px solid var(--line); border-radius:12px; padding:32px 20px; text-align:center; margin-top:8px; }
+  .signin p { margin:0 auto 18px; max-width:420px; font-size:15px; }
+  .signin .gbtn { display:flex; justify-content:center; min-height:44px; }
+  .signin .hint { margin:18px auto 0; max-width:420px; }
+  .signin .err { margin:0 auto 18px; max-width:420px; font-size:14px; }
+  .foot { text-align:center; color:var(--soft); font-size:12px; margin-top:32px; }
+
+  .q { font-size:16px; font-weight:600; margin-top:8px; }
+  .pick { margin-top:12px; display:none; border-top:1px solid var(--line); padding-top:12px; }
+  .pick label.s { display:flex; align-items:center; gap:10px; padding:6px 0; font-size:15px; border-bottom:1px solid #f0f3f1; }
+  .pick label.s input { width:18px; height:18px; }
+  .pick label.s .c { color:var(--muted); font-size:13px; }
+  .pick input.own { margin:4px 0 6px 28px; width:calc(100% - 28px); display:none; }
+  .pick a.toggle { font-size:13px; color:var(--blue); cursor:pointer; text-decoration:underline; }
+  .small { font-size:14px; padding:10px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .small b { font-weight:700; }
+  @media (max-width:480px) {
+    .tiles { gap:6px; } .tile { padding:10px; } .tile .n { font-size:22px; } .tile .l { font-size:12px; }
+    .name { font-size:17px; } .head { flex-direction:column; gap:6px; } .sess { text-align:left; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Tre Xanh · Teacher tasks</div>
+      <h1 id="title">Tre Xanh SSA &amp; FB Tracker</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="top" id="top" style="display:none">
+      <button class="refresh" id="refresh">Refresh</button>
+      <button class="refresh" id="signout">Sign out</button>
+    </div>
+  </header>
+  <div id="tiles" class="tiles" style="display:none"></div>
+  <div class="bar" id="bar" style="display:none">
+    <select id="filter" style="display:none"></select>
+    <span class="showing" id="showing"></span>
+  </div>
+  <div id="list"></div>
+  <div class="foot" id="foot"></div>
+</div>
+<script>
+// ---------- settings ----------
+// The Google sign-in client ID (it ends in .apps.googleusercontent.com). Put the same one in PAGE_CLIENT_ID in the tracker's TeacherServer.gs.
+var CLIENT_ID = '1014692520184-r1vq4m7j8v0vi8qdsntssmrc40ujtrho.apps.googleusercontent.com';
+// The tracker's web app address (it ends in /exec).
+var API = 'https://script.google.com/macros/s/AKfycbymWgBCysjHQHn3RBKpQNgMPU1m737ZLyTt1Yl7weLjWbNzspmnNsw6AKF1PLGOtbVcAQ/exec';
+
+var STORE = 'treXanhTeacherPass';
+var PASS = null;   // {pass, expires, email}: this browser's 30-day pass
+var VISIT = 0;     // goes up at every sign-in and sign-out, so a late answer never shows up on the next person's screen
+var DATA = null;
+var VIEW = '';   // '' = everything, 'ret', 'fb', 'ic'
+var GROUPS = [['overdue', 'Overdue'], ['next', 'Before the next lesson'], ['later', 'Later']];
+
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+/** Sends one request to the tracker with this browser's pass. */
+function call(body, ok, fail) {
+  var visit = VISIT;
+  if (!body.token) body.token = PASS ? PASS.pass : '';
+  fetch(API, { method: 'POST', body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); })
+    .catch(function () { return { ok: false, code: 'network', error: 'Could not reach the tracker. Please check your internet and try again.' }; })
+    .then(function (res) {
+      if (visit !== VISIT) return;
+      if (res.ok) return ok(res.data);
+      if (PASS && (res.code === 'expired' || res.code === 'signin')) return signOut('Your sign-in has ended. Please sign in again.');
+      if (PASS && res.code === 'notlisted') return signOut(res.error);
+      fail(res);
+    });
+}
+
+// ---------- signing in and out ----------
+
+function readPass() {
+  try {
+    var p = JSON.parse(localStorage.getItem(STORE) || 'null');
+    return p && p.pass && p.expires > Date.now() ? p : null;
+  } catch (e) { return null; }
+}
+
+/** The sign-in screen. Also clears everything the last teacher saw. */
+function showSignIn(problem) {
+  DATA = null; VIEW = '';
+  document.getElementById('title').textContent = 'Tre Xanh SSA & FB Tracker';
+  document.getElementById('foot').textContent = '';
+  document.getElementById('top').style.display = 'none';
+  var f = document.getElementById('filter'); f.innerHTML = ''; f.style.display = 'none';
+  showMsg('');
+  var list = document.getElementById('list'); list.innerHTML = '';
+  var box = el('div', 'signin');
+  if (problem) box.appendChild(el('div', 'err', problem));
+  box.appendChild(el('p', '', 'Sign in with the Google account you use for Tre Xanh to see your tasks.'));
+  var g = el('div', 'gbtn'); g.id = 'gbtn'; box.appendChild(g);
+  box.appendChild(el('div', 'hint', 'You stay signed in on this browser for 30 days. On a shared computer, press Sign out when you finish.'));
+  box.appendChild(el('div', 'hint', 'If you opened this from Messenger or Zalo and Google will not sign you in, open the page in Chrome or Safari instead.'));
+  var pr = el('div', 'hint'), pa = el('a', '', 'Privacy policy'); pa.href = 'privacy.html'; pr.appendChild(pa); box.appendChild(pr);
+  list.appendChild(box);
+  drawGoogleButton();
+}
+
+/** Draws Google's button once both Google's script and the sign-in screen are ready. */
+function drawGoogleButton() {
+  var g = document.getElementById('gbtn');
+  if (!g || !window.google || !google.accounts) return;
+  g.innerHTML = '';
+  google.accounts.id.renderButton(g, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
+}
+
+function googleReady() {
+  if (!CLIENT_ID) return;
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onGoogleSignIn });
+  drawGoogleButton();
+}
+
+function googleFailed() {
+  var g = document.getElementById('gbtn');
+  if (g) { g.innerHTML = ''; g.appendChild(el('div', 'err', 'Google sign-in did not load. Please check your internet and reload this page.')); }
+}
+
+/** Google confirmed the account: swap its one-hour proof for the tracker's 30-day pass. */
+function onGoogleSignIn(answer) {
+  VISIT++;
+  showMsg('Signing you in…');
+  call({ action: 'signin', token: answer.credential }, function (p) {
+    PASS = p;
+    try { localStorage.setItem(STORE, JSON.stringify(p)); } catch (e) {}   // storage blocked: signed in until the page closes
+    start();
+  }, function (e) { showSignIn(e.error || 'Could not sign you in. Please try again.'); });
+}
+
+function signOut(problem) {
+  VISIT++;
+  PASS = null;
+  try { localStorage.removeItem(STORE); } catch (e) {}
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  showSignIn(problem);
+}
+
+/** Signed in: show the buttons and get the list. */
+function start() {
+  document.getElementById('top').style.display = '';
+  document.getElementById('foot').textContent = 'Signed in as ' + PASS.email + ' until ' +
+    new Date(PASS.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  load();
+}
+
+function load() {
+  document.getElementById('sub').textContent = 'Checking Classroom…';
+  call({ action: 'list' }, function (d) { DATA = d; render(); }, function (e) {
+    showMsg(e.error || 'Something went wrong. Please press Refresh.');
+  });
+}
+
+function showMsg(t) {
+  document.getElementById('sub').textContent = '';
+  document.getElementById('bar').style.display = 'none';
+  document.getElementById('tiles').style.display = 'none';
+  var list = document.getElementById('list'); list.innerHTML = '';
+  list.appendChild(el('div', 'msg', t));
+}
+
+function render() {
+  var d = DATA;
+  document.getElementById('title').textContent = d.all ? 'All teachers' : 'Hi ' + d.teacher;
+  var f = document.getElementById('filter');
+  if (d.all && !f.options.length) {
+    f.appendChild(new Option('Every teacher', ''));
+    d.teachers.forEach(function (t) { f.appendChild(new Option(t, t)); });
+    f.style.display = '';
+    f.onchange = render;
+  }
+  var items = d.items.filter(function (it) { return !f.value || it.teacher === f.value; });
+  var qs = (d.questions || []).filter(function (q) { return !f.value || q.teacher === f.value; });
+  var nos = (d.answeredNo || []).filter(function (q) { return !f.value || q.teacher === f.value; });
+  var ms = (d.missing || []).filter(function (m) { return !f.value || m.teacher === f.value; });
+  var nRet = items.filter(function (it) { return it.needsReturn; }).length;
+  var nFb = items.filter(function (it) { return it.needsFb; }).length;
+  var total = nRet + nFb + qs.length + ms.length;
+  document.getElementById('sub').textContent = (total ? plural(total, 'thing', 'things') + ' to do' : 'All caught up') + ' · updated ' + d.checked;
+
+  // three tiles: tap one to see only that kind of task, tap again to see everything
+  var tiles = document.getElementById('tiles'); tiles.innerHTML = ''; tiles.style.display = '';
+  [['ret', nRet, 'To return in Classroom'], ['fb', nFb, 'Writing feedback'], ['ic', qs.length, 'In-class questions']].forEach(function (t) {
+    var b = el('button', 'tile ' + t[0] + (VIEW === t[0] ? ' on' : '') + (t[1] ? '' : ' zero'));
+    b.appendChild(el('div', 'n', String(t[1])));
+    b.appendChild(el('div', 'l', t[2]));
+    b.onclick = function () { VIEW = VIEW === t[0] ? '' : t[0]; render(); };
+    tiles.appendChild(b);
+  });
+  var bar = document.getElementById('bar'); bar.style.display = d.all || VIEW ? '' : 'none';
+  var showing = document.getElementById('showing'); showing.innerHTML = '';
+  if (VIEW) {
+    showing.appendChild(document.createTextNode('Showing only: ' + { ret: 'to return', fb: 'writing feedback', ic: 'in-class questions' }[VIEW] + ' · '));
+    var all = el('button', 'clear', 'Show everything'); all.onclick = function () { VIEW = ''; render(); }; showing.appendChild(all);
+  }
+
+  var list = document.getElementById('list'); list.innerHTML = '';
+  var shown = items.filter(function (it) { return !VIEW || (VIEW === 'ret' && it.needsReturn) || (VIEW === 'fb' && it.needsFb); });
+  if (VIEW === 'ic') shown = [];
+  var showQs = !VIEW || VIEW === 'ic';
+  var showMs = !VIEW && ms.length;
+  if (showMs) {   // a lesson with no SSA posted yet: always first, in red
+    list.appendChild(heading('SSA not posted yet', ms.length, 'overdue'));
+    ms.forEach(function (m) { list.appendChild(missingCard(m)); });
+  }
+  if (showQs && qs.length) {
+    list.appendChild(heading('In-class writing: please answer', qs.length));
+    qs.forEach(function (q) { list.appendChild(questionCard(q)); });
+  }
+  if (!shown.length && !(showQs && qs.length) && !showMs) {
+    var e = el('div', 'empty'); e.appendChild(el('b', '', 'Nothing to do here right now.'));
+    e.appendChild(document.createTextNode('New work shows up after the next check, or when you press Refresh.'));
+    list.appendChild(e);
+  }
+  GROUPS.forEach(function (g) {
+    var rows = shown.filter(function (it) { return it.group === g[0]; });
+    if (!rows.length) return;
+    list.appendChild(heading(g[1], rows.length, g[0] === 'overdue' ? 'overdue' : ''));
+    rows.forEach(function (it) { list.appendChild(card(it)); });
+  });
+  if (showQs && nos.length) {
+    list.appendChild(heading('Answered: no in-class writing', nos.length));
+    nos.forEach(function (q) { list.appendChild(noLine(q)); });
+  }
+}
+
+function heading(text, n, cls) {
+  var h = el('h2', cls || '');
+  h.appendChild(document.createTextNode(text));
+  h.appendChild(el('span', 'count', String(n)));
+  return h;
+}
+
+/** The course and session, e.g. "IB03 · 2.B.3". */
+function sessBox(course, session) {
+  var s = el('div', 'sess');
+  var b = el('span', 'course');
+  b.appendChild(document.createTextNode(course));
+  b.appendChild(el('span', '', '·'));
+  b.appendChild(document.createTextNode(session));
+  s.appendChild(b);
+  return s;
+}
+
+/** One piece of student work: who, which session, what to do, and the buttons to do it. */
+function card(it) {
+  var over = it.overdue && it.needsReturn;
+  var c = el('div', 'card ' + (over ? 'k-over' : it.inClass ? 'k-ic' : it.needsReturn ? 'k-ret' : 'k-fb'));
+  var badges = el('div', 'badges');
+  if (over) badges.appendChild(el('span', 'badge over', 'Overdue'));
+  if (it.needsReturn) badges.appendChild(el('span', 'badge ret', 'Needs return'));
+  if (it.needsFb) badges.appendChild(el('span', 'badge fb', it.inClass ? 'Needs feedback: in-class writing' : 'Needs writing feedback'));
+  c.appendChild(badges);
+
+  var head = el('div', 'head');
+  var who = el('div');
+  who.appendChild(el('div', 'name', it.student || it.code || 'Student'));
+  var sub = [it.code, it.inClass ? 'In-class writing' + (it.lessonDate ? ', ' + it.lessonDate : '') : 'SSA'].filter(Boolean).join(' · ');
+  who.appendChild(el('div', 'code', sub));
+  head.appendChild(who);
+  head.appendChild(sessBox(it.course, it.session || ''));
+  c.appendChild(head);
+
+  if (it.needsReturn) {
+    var w = el('div', 'when' + (over ? ' over' : ''));
+    w.textContent = it.due ? (over ? 'Return was due ' + it.due : 'Return by ' + it.due) : 'No return deadline found';
+    if (it.late) w.appendChild(el('span', 'plain', ' · handed in late'));
+    c.appendChild(w);
+  }
+
+  var steps = [];
+  if (it.needsReturn) steps.push('Open the work in Classroom and press Return.');
+  if (it.needsFb && !it.inClass) steps.push('Give feedback on the student\'s writing, then press Feedback done and paste the link to the doc with your feedback.');
+  if (it.needsFb && it.inClass) steps.push('Give feedback on the in-class writing, then press Feedback done and paste the link to your feedback.');
+  var todo = el('div', 'todo'); todo.appendChild(el('div', 't', 'What to do'));
+  var ol = el('ol'); steps.forEach(function (s) { ol.appendChild(el('li', '', s)); }); todo.appendChild(ol);
+  c.appendChild(todo);
+  if (DATA.all) c.appendChild(el('div', 'who', 'Teacher: ' + it.teacher));
+
+  var act = el('div', 'actions');
+  if (it.link) { var a = el('a', 'btn' + (it.needsReturn ? ' primary' : ''), 'Open in Classroom'); a.href = it.link; a.target = '_blank'; a.rel = 'noopener'; act.appendChild(a); }
+  if (it.doc && it.needsFb) { var dl = el('a', 'btn', 'Open student\'s writing'); dl.href = it.doc; dl.target = '_blank'; dl.rel = 'noopener'; act.appendChild(dl); }
+  var form, status = el('div', 'done');
+  if (it.needsFb) {
+    var b = el('button', 'btn' + (it.needsReturn ? '' : ' primary'), 'Feedback done');
+    act.appendChild(b);
+    form = el('div', 'form');
+    form.appendChild(el('label', 'f', 'Link to your feedback'));
+    var field = el('input'); field.type = 'url'; field.placeholder = 'https://docs.google.com/…';
+    form.appendChild(field);
+    form.appendChild(el('div', 'hint', it.inClass ? 'The student sees this link in their record.'
+      : 'Paste the link to the doc where you wrote the feedback. If the student handed in more than one doc, use the one you wrote in. The student sees this link in their record.'));
+    var row = el('div', 'actions');
+    var ok = el('button', 'btn primary', 'Save'), cancel = el('button', 'btn', 'Cancel');
+    row.appendChild(ok); row.appendChild(cancel); form.appendChild(row);
+    b.onclick = function () { form.style.display = 'block'; act.style.display = 'none'; field.focus(); };
+    cancel.onclick = function () { form.style.display = 'none'; act.style.display = ''; };
+    ok.onclick = function () {
+      var v = field.value.trim();
+      if (!/^https:\/\/\S+$/.test(v)) { showErr(c, { error: 'Please paste the link to your feedback. It starts with https://' }); return; }
+      ok.disabled = true; ok.textContent = 'Saving…';
+      call({ action: 'done', id: it.id, note: 'Feedback: ' + v }, function (prev) {
+        form.style.display = 'none';
+        status.innerHTML = ''; status.appendChild(document.createTextNode('Feedback marked done.'));
+        var u = el('a', '', 'Undo'); status.appendChild(u);
+        u.onclick = function () {
+          u.textContent = 'Undoing…';
+          call({ action: 'undo', id: it.id, prevFb: prev.prevFb, prevNote: prev.prevNote },
+            function () { status.innerHTML = ''; act.style.display = ''; ok.disabled = false; ok.textContent = 'Save'; it.needsFb = true; },
+            function (e) { u.textContent = 'Undo'; showErr(c, e); });
+        };
+        it.needsFb = false;
+      }, function (e) { ok.disabled = false; ok.textContent = 'Save'; showErr(c, e); });
+    };
+  }
+  c.appendChild(act);
+  if (form) c.appendChild(form);
+  c.appendChild(status);
+  return c;
+}
+
+/** A lesson whose SSA is past its time and not published in Classroom yet. */
+function missingCard(m) {
+  var c = el('div', 'card k-over');
+  var badges = el('div', 'badges'); badges.appendChild(el('span', 'badge over', 'SSA not posted')); c.appendChild(badges);
+  var head = el('div', 'head');
+  var who = el('div');
+  who.appendChild(el('div', 'name', 'Post the SSA'));
+  who.appendChild(el('div', 'code', m.lessonDate ? 'Lesson on ' + m.lessonDate : 'Whole class'));
+  head.appendChild(who);
+  head.appendChild(sessBox(m.course, m.session));
+  c.appendChild(head);
+  c.appendChild(el('div', 'when over', m.due ? 'Was due ' + m.due + ', 23:59' : 'Past its time'));
+  var todo = el('div', 'todo'); todo.appendChild(el('div', 't', 'What to do'));
+  var ol = el('ol');
+  ol.appendChild(el('li', '', 'Publish the SSA for ' + m.course + ' ' + m.session + ' in Classroom, with the session in the title.'));
+  ol.appendChild(el('li', '', 'This card goes away after the next check.'));
+  todo.appendChild(ol); c.appendChild(todo);
+  if (DATA.all) c.appendChild(el('div', 'who', 'Teacher: ' + m.teacher));
+  if (m.link) {
+    var act = el('div', 'actions');
+    var a = el('a', 'btn primary', 'Open the class in Classroom'); a.href = m.link; a.target = '_blank'; a.rel = 'noopener';
+    act.appendChild(a); c.appendChild(act);
+  }
+  return c;
+}
+
+/** "Was there in-class writing?" for one lesson. */
+function questionCard(q) {
+  var c = el('div', 'card k-ic');
+  var badges = el('div', 'badges'); badges.appendChild(el('span', 'badge ic', 'Question: in-class writing?')); c.appendChild(badges);
+  var parts = /^(\S+)\s+(.*)$/.exec(q.lesson) || [q.lesson, q.lesson, ''];
+  var head = el('div', 'head');
+  var who = el('div');
+  who.appendChild(el('div', 'name', q.date ? 'Lesson on ' + q.date : 'Writing lesson'));
+  who.appendChild(el('div', 'code', plural(q.students.length, 'student', 'students') + ' in the class'));
+  head.appendChild(who);
+  head.appendChild(sessBox(parts[1], parts[2]));
+  c.appendChild(head);
+  c.appendChild(el('div', 'q', 'Did the class do writing practice in this lesson?'));
+  if (DATA.all) c.appendChild(el('div', 'who', 'Teacher: ' + q.teacher));
+  var act = el('div', 'actions');
+  var yes = el('button', 'btn blue', 'Yes'), no = el('button', 'btn', 'No');
+  act.appendChild(yes); act.appendChild(no);
+  c.appendChild(act);
+  var status = el('div', 'done');
+  var pick = yesForm(q, c, function (made) {
+    status.textContent = 'Saved: in-class writing for ' + plural(made, 'student', 'students') + '.';
+    act.style.display = 'none';
+  }, function () { act.style.display = ''; });
+  c.appendChild(pick);
+  c.appendChild(status);
+  yes.onclick = function () { pick.style.display = 'block'; act.style.display = 'none'; };
+  no.onclick = function () {
+    no.disabled = yes.disabled = true; no.textContent = 'Saving…';
+    call({ action: 'inclass', id: q.id, answer: 'no' }, function () {
+      act.style.display = 'none';
+      status.innerHTML = ''; status.appendChild(document.createTextNode('Marked: no in-class writing.'));
+      var u = el('a', '', 'Undo'); status.appendChild(u);
+      u.onclick = function () {
+        u.textContent = 'Undoing…';
+        call({ action: 'inclass', id: q.id, answer: 'waiting' }, function () {
+          status.innerHTML = ''; act.style.display = ''; no.disabled = yes.disabled = false; no.textContent = 'No';
+        }, function (e) { u.textContent = 'Undo'; showErr(c, e); });
+      };
+    }, function (e) { no.disabled = yes.disabled = false; no.textContent = 'No'; showErr(c, e); });
+  };
+  return c;
+}
+
+/** The Yes form: who wrote (everyone ticked), and the feedback link, one for the class or one each. */
+function yesForm(q, c, saved, cancelled) {
+  var pick = el('div', 'pick');
+  if (!q.students.length) {
+    pick.appendChild(el('div', 'hint', 'The class list is not ready yet. It fills in at the next check, so please answer again later.'));
+    var back = el('button', 'btn', 'Close'); back.onclick = function () { pick.style.display = 'none'; cancelled(); };
+    pick.appendChild(back);
+    return pick;
+  }
+  pick.appendChild(el('label', 'f', 'Who wrote? Untick anyone who did not.'));
+  var boxes = [];
+  q.students.forEach(function (s) {
+    var lab = el('label', 's'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(s.name || s.code));
+    if (s.name) lab.appendChild(el('span', 'c', s.code));
+    var own = el('input', 'own'); own.type = 'url'; own.placeholder = 'Feedback link for ' + (s.name || s.code) + ' (optional)';
+    pick.appendChild(lab); pick.appendChild(own);
+    boxes.push({ code: s.code, cb: cb, own: own });
+  });
+  pick.appendChild(el('div', 'hint', 'Feedback link (optional). You can add it later with Feedback done.'));
+  var shared = el('input'); shared.type = 'url'; shared.placeholder = 'One link for the whole class';
+  pick.appendChild(shared);
+  var tg = el('a', 'toggle', 'Use a separate link for each student');
+  var each = false;
+  tg.onclick = function () {
+    each = !each;
+    boxes.forEach(function (b) { b.own.style.display = each ? 'block' : 'none'; });
+    shared.style.display = each ? 'none' : '';
+    tg.textContent = each ? 'Use one link for the whole class' : 'Use a separate link for each student';
+  };
+  var tgw = el('div', 'hint'); tgw.appendChild(tg); pick.appendChild(tgw);
+  var row = el('div', 'actions');
+  var ok = el('button', 'btn blue', 'Save'), cancel = el('button', 'btn', 'Cancel');
+  row.appendChild(ok); row.appendChild(cancel); pick.appendChild(row);
+  cancel.onclick = function () { pick.style.display = 'none'; cancelled(); };
+  ok.onclick = function () {
+    var codes = boxes.filter(function (b) { return b.cb.checked; }).map(function (b) { return b.code; });
+    var links = {};
+    if (each) boxes.forEach(function (b) { if (b.cb.checked && b.own.value.trim()) links[b.code] = b.own.value.trim(); });
+    ok.disabled = true; ok.textContent = 'Saving…';
+    call({ action: 'inclass', id: q.id, answer: 'yes', students: codes, link: each ? '' : shared.value.trim(), links: links }, function (r) {
+      pick.style.display = 'none'; saved(r.made);
+    }, function (e) { ok.disabled = false; ok.textContent = 'Save'; showErr(c, e); });
+  };
+  return pick;
+}
+
+/** A recent No, with a way to change it to Yes. */
+function noLine(q) {
+  var w = el('div');
+  var line = el('div', 'small');
+  var t = el('span'); t.appendChild(el('b', '', q.lesson)); t.appendChild(document.createTextNode(' · ' + q.date + (DATA.all ? ' · ' + q.teacher : '')));
+  line.appendChild(t);
+  var b = el('button', 'btn', 'Change to Yes');
+  line.appendChild(b); w.appendChild(line);
+  var status = el('div', 'done');
+  var pick = yesForm(q, w, function (made) {
+    status.textContent = 'Saved: in-class writing for ' + plural(made, 'student', 'students') + '.';
+  }, function () { b.style.display = ''; });
+  w.appendChild(pick); w.appendChild(status);
+  b.onclick = function () { pick.style.display = 'block'; b.style.display = 'none'; };
+  return w;
+}
+
+function showErr(c, e) { var x = el('div', 'err', (e && e.error) || 'Could not save. Please try again.'); c.appendChild(x); setTimeout(function () { x.remove(); }, 6000); }
+
+document.getElementById('refresh').onclick = load;
+document.getElementById('signout').onclick = function () { signOut(); };
+// signed out (or in as someone else) in another tab: follow along
+window.addEventListener('storage', function (e) { if (e.key === STORE || e.key === null) location.reload(); });
+
+PASS = readPass();
+if (!CLIENT_ID || !API) showMsg('This page is not set up yet. Please ask Hoàng Thiện.');
+else if (PASS) start();
+else showSignIn();
+</script>
+<script src="https://accounts.google.com/gsi/client?hl=en" async onload="googleReady()" onerror="googleFailed()"></script>
+</body>
+</html>
