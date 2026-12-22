@@ -93,13 +93,26 @@
   .pick a.toggle { font-size:13px; color:var(--blue); cursor:pointer; text-decoration:underline; }
   .small { font-size:14px; padding:10px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .small b { font-weight:700; }
-  .nav { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 12px; }
-  .nav button { padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:13px; font-weight:600; cursor:pointer; }
-  .nav button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
-  .nav .grp { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 2px 0 8px; }
+  .nav { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:0 0 16px; }
+  .nav button { padding:11px 8px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:14px; font-weight:600; cursor:pointer; }
+  .nav button.on { background:var(--green); border-color:var(--green); color:#fff; }
   details.help { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:0 0 12px; font-size:14px; }
   details.help summary { cursor:pointer; font-weight:600; color:var(--green); }
   details.help ol { margin:8px 0 4px; padding-left:20px; } details.help li { margin:4px 0; }
+  .resline a { margin-left:10px; cursor:pointer; text-decoration:underline; }
+  .resp { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; margin-top:12px; padding:9px 12px; border-radius:8px; background:#f7f9f8; border:1px solid var(--line); font-size:14px; }
+  .resp .r { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+  .resp b { font-size:16px; }
+  .resp .s { color:var(--muted); font-size:13px; }
+  .resp.mine { background:var(--amber-bg); border-color:#f0d9b0; } .resp.mine b, .resp.mine .r { color:var(--amber); }
+  .card.fin { border-left-color:#c5cfc9; box-shadow:none; }
+  .setup { background:var(--blue-bg); border:2px solid var(--blue); border-radius:12px; padding:16px; margin:14px 0 6px; }
+  .setup .st { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#fff; background:var(--blue); display:inline-block; padding:4px 10px; border-radius:6px; margin-bottom:12px; }
+  .setup .f { display:block; font-size:14px; font-weight:600; margin-bottom:6px; }
+  .setup .datein { max-width:200px; }
+  .setup .max { font-size:17px; line-height:1.35; font-weight:700; color:var(--blue); margin:16px 0 4px; }
+  .setup .grid label { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:4px; }
+  .setup .grid input { font-size:18px; font-weight:700; text-align:center; border-color:var(--blue); }
   .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:8px; }
   .grid label { font-size:12px; color:var(--muted); display:block; }
   .grid input, .datein { width:100%; padding:8px 9px; border:1px solid #cfd8d3; border-radius:8px; font-size:15px; background:#fff; }
@@ -145,8 +158,7 @@
     </div>
   </header>
   <div class="nav" id="nav" style="display:none">
-    <button data-page="">My tasks</button>
-    <span class="grp">Module Tests &amp; Finalisation</span>
+    <button data-page="">Check SSA</button>
     <button data-page="scores">Enter test scores</button>
     <button data-page="finalise">Finalise module</button>
   </div>
@@ -202,7 +214,7 @@ function readPass() {
 
 /** The sign-in screen. Also clears everything the last teacher saw. */
 function showSignIn(problem) {
-  DATA = null; VIEW = '';
+  DATA = null; VIEW = ''; forgetModules();
   document.getElementById('title').textContent = 'Tre Xanh SSA & FB Tracker';
   document.getElementById('foot').textContent = '';
   document.getElementById('top').style.display = 'none';
@@ -253,7 +265,7 @@ function onGoogleSignIn(answer) {
 
 function signOut(problem) {
   VISIT++;
-  PASS = null;
+  PASS = null; forgetModules();
   try { localStorage.removeItem(STORE); } catch (e) {}
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
   showSignIn(problem);
@@ -268,11 +280,12 @@ function start() {
   route();
 }
 
-// ---------- pages: My tasks, Enter test scores, Finalise module ----------
+// ---------- pages: Check SSA, Enter test scores, Finalise module ----------
 
-var PAGE = '';   // '' = My tasks, 'scores', 'finalise'
+var PAGE = '';   // '' = Check SSA, 'scores', 'finalise'
 
 function route() {
+  SCREEN++;
   var h = (location.hash || '').replace('#', '');
   PAGE = h === 'scores' || h === 'finalise' ? h : '';
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.className = b.getAttribute('data-page') === PAGE ? 'on' : ''; });
@@ -281,15 +294,58 @@ function route() {
   else load();
 }
 
+// ---------- the module pages' data, kept while the page is open ----------
+// One answer (pageData) holds both lists and every score form, so moving between them does not wait for Teacher Hub.
+// Kept data is shown at once; when it is older than KEEP_MS it is also fetched again quietly. Saving and finalising
+// always go to Teacher Hub, which re-reads the sheet first, so old data on screen can never overwrite anything.
+
+var KEEP_MS = 60000;
+var MODULES = null;    // {at, data: {scores, forms, finalise}}
+var VERSION = 0;       // goes up when kept data is dropped, so an answer from before a save is never kept
+var ASKING = -1;       // the VERSION being asked for right now, -1 = none
+var WAITING = [];      // who wants the answer: [{ok, fail}]
+var SCREEN = 0;        // goes up each time the screen changes, so a late answer never replaces what someone is typing in
+
+function forgetModules() { MODULES = null; VERSION++; }
+
+function askModules(ok, fail) {
+  if (ok) WAITING.push({ ok: ok, fail: fail });
+  if (ASKING === VERSION) return;
+  var version = ASKING = VERSION;
+  function answered(keep, e) {
+    if (version !== VERSION) { if (WAITING.length && ASKING !== VERSION && !MODULES) askModules(); return; }   // from before a save: ask again
+    ASKING = -1;
+    if (keep) MODULES = { at: Date.now(), data: keep };
+    var all = WAITING; WAITING = [];
+    all.forEach(function (w) { if (keep) w.ok(); else w.fail(e); });
+  }
+  call({ action: 'pageData' }, function (d) { answered(d); }, function (e) { answered(null, e); });
+}
+
+/** Shows a list: at once from kept data (then again if a fresh answer differs), or after loading. */
+function showList(page, part, title, draw) {
+  function fresh() { return MODULES && Date.now() - MODULES.at < KEEP_MS; }
+  if (!MODULES) pageStart(title, 'Loading your classes…');
+  else draw(MODULES.data[part]);
+  if (fresh()) return;
+  var screen = SCREEN, had = MODULES && JSON.stringify(MODULES.data[part]);
+  askModules(function () {
+    if (PAGE !== page || screen !== SCREEN || JSON.stringify(MODULES.data[part]) === had) return;
+    draw(MODULES.data[part]);
+  }, function (e) { if (PAGE === page && screen === SCREEN && !had) showMsg((e && e.error) || 'Something went wrong. Please press Refresh.'); });
+}
+
 function load() {
   document.getElementById('sub').textContent = 'Checking Classroom…';
-  call({ action: 'list' }, function (d) { DATA = d; render(); }, function (e) {
+  call({ action: 'list' }, function (d) { DATA = d; render(); if (!MODULES) askModules(); },   // the other two pages load quietly meanwhile
+    function (e) {
     if (PAGE) return;
     showMsg(e.error || 'Something went wrong. Please press Refresh.');
   });
 }
 
 function showMsg(t) {
+  SCREEN++;
   document.getElementById('sub').textContent = '';
   document.getElementById('bar').style.display = 'none';
   document.getElementById('tiles').style.display = 'none';
@@ -594,6 +650,7 @@ function noLine(q) {
 
 /** Clears the screen for one of the Module Tests & Finalisation pages. */
 function pageStart(title, sub) {
+  SCREEN++;
   document.getElementById('title').textContent = title;
   document.getElementById('sub').textContent = sub || '';
   document.getElementById('tiles').style.display = 'none';
@@ -617,8 +674,8 @@ function niceDate(key) {
 function backButton(text, onclick) { var b = el('button', 'btn', text); b.onclick = onclick; return b; }
 
 /** A class to pick: course, module, a line about it and an Open button. */
-function classCard(cls, module, lines, button, onclick) {
-  var c = el('div', 'card');
+function classCard(cls, module, lines, button, onclick, resp, finished) {
+  var c = el('div', 'card' + (finished ? ' fin' : ''));
   var head = el('div', 'head');
   var who = el('div');
   who.appendChild(el('div', 'name', lines[0]));
@@ -626,8 +683,29 @@ function classCard(cls, module, lines, button, onclick) {
   head.appendChild(who);
   head.appendChild(sessBox(cls, module));
   c.appendChild(head);
-  var act = el('div', 'actions'); var b = el('button', 'btn primary', button); b.onclick = onclick; act.appendChild(b); c.appendChild(act);
+  c.appendChild(resp);
+  var act = el('div', 'actions'); var b = el('button', finished ? 'btn' : 'btn primary', button); b.onclick = onclick; act.appendChild(b); c.appendChild(act);
   return c;
+}
+
+/** Whose job it is: "To finalise  Uyên Chi  teaches session 6". Amber when it is the signed-in teacher's and still to do. */
+function respLine(what, teacher, session, mine, finished) {
+  var d = el('div', 'resp' + (mine && !finished ? ' mine' : ''));
+  d.appendChild(el('span', 'r', what));
+  d.appendChild(el('b', '', mine ? teacher + ' (you)' : teacher));
+  d.appendChild(el('span', 's', 'teaches session ' + session));
+  return d;
+}
+
+/** Two groups of class cards; an empty first group says so. */
+function twoGroups(list, rows, isDone, titles, none, make) {
+  var todo = rows.filter(function (r) { return !isDone(r); }), done = rows.filter(isDone);
+  list.appendChild(heading(titles[0], todo.length, todo.length ? 'overdue' : ''));
+  if (!todo.length) list.appendChild(el('div', 'hint', none));
+  todo.forEach(function (r) { list.appendChild(make(r, false)); });
+  if (!done.length) return;
+  list.appendChild(heading(titles[1], done.length));
+  done.forEach(function (r) { list.appendChild(make(r, true)); });
 }
 
 function undoLine(box, op, after) {
@@ -638,6 +716,7 @@ function undoLine(box, op, after) {
     if (ev) ev.preventDefault();
     u.textContent = 'Undoing…';
     call({ action: 'hubUndo', op: op }, function (r) {
+      forgetModules();
       var msg = r.left && r.left.length ? 'Taken back, except: ' + r.left.join('; ') : 'Taken back.';
       box.textContent = msg;
       if (after) after(msg);
@@ -649,7 +728,7 @@ function undoLine(box, op, after) {
 
 var SCORE_HELP = [
   'Pick your class. It shows here from the day of the test (session 5, or session 7 for TTP) until the module is finalised.',
-  'Check the test date and the number of questions in each part (they start from the class\'s last test). Use 0 for a part the test did not have.',
+  'In the blue box, check the test date and the maximum score for each section (they start from the class\'s last test). Use 0 for a section the test does not have.',
   'Type each student\'s Listening, Reading and V/G scores. Halves are fine. Tick Absent for a student who missed the test: they get 0 and "Absent".',
   'Write each student\'s feedback in the box under their scores. If you save without it, the page reminds you; you can save anyway and add the feedback later.',
   'A student you leave blank is not saved, so you can come back later for them.',
@@ -657,44 +736,49 @@ var SCORE_HELP = [
 ];
 
 function loadScores() {
-  var list = pageStart('Enter test scores', 'Loading your classes…');
-  call({ action: 'scoreList' }, function (rows) {
-    if (PAGE !== 'scores') return;
-    list = pageStart('Enter test scores', rows.length ? plural(rows.length, 'class', 'classes') + ' waiting for scores' : 'No class is waiting for scores');
+  showList('scores', 'scores', 'Enter test scores', function (rows) {
+    var left = rows.filter(function (r) { return r.entered < r.students; }).length;
+    var list = pageStart('Enter test scores', left ? plural(left, 'class still needs', 'classes still need') + ' scores' : 'All scores are in');
     list.appendChild(help(SCORE_HELP));
-    if (!rows.length) { var e = el('div', 'empty'); e.appendChild(el('b', '', 'Nothing to enter right now.')); e.appendChild(document.createTextNode('A class shows here from the day of its test.')); list.appendChild(e); return; }
-    rows.forEach(function (r) {
-      list.appendChild(classCard(r.cls, r.cycle + '.' + r.module, ['Test on ' + niceDate(r.testDate),
-        r.entered + ' of ' + plural(r.students, 'student', 'students') + ' entered · ' + r.testTeacher],
-        r.entered ? 'Open' : 'Enter scores', function () { openScores(r.cls); }));
-    });
-  }, function (e) { if (PAGE === 'scores') showMsg(e.error || 'Something went wrong. Please press Refresh.'); });
+    twoGroups(list, rows, function (r) { return r.entered >= r.students; }, ['Scores still needed', 'Scores already entered'],
+      'Nothing to enter right now. A class shows here from the day of its test.', function (r, finished) {
+        return classCard(r.cls, r.cycle + '.' + r.module, ['Test on ' + niceDate(r.testDate), r.entered + ' of ' + plural(r.students, 'student', 'students') + ' entered'],
+          finished ? 'Open' : r.entered ? 'Enter the rest' : 'Enter scores', function () { openScores(r.cls); },
+          respLine(finished ? 'Entered by' : 'To enter scores', r.testTeacher, r.testSession, r.mine, finished), finished);
+      });
+  });
 }
 
 function openScores(cls, done) {
-  var list = pageStart('Enter test scores', 'Loading ' + cls + '…');
-  call({ action: 'scoreForm', cls: cls }, function (f) { if (PAGE === 'scores') scoreForm(f, done); },
-    function (e) { if (PAGE !== 'scores') return; list = pageStart('Enter test scores', ''); list.appendChild(el('div', 'err', e.error)); list.appendChild(backButton('Back to my classes', loadScores)); });
+  var kept = !done && MODULES && Date.now() - MODULES.at < KEEP_MS && MODULES.data.forms[cls];
+  if (kept) return scoreForm(kept);
+  var list = pageStart('Enter test scores', 'Loading ' + cls + '…'), screen = SCREEN;
+  call({ action: 'scoreForm', cls: cls }, function (f) { if (screen === SCREEN) scoreForm(f, done); },
+    function (e) { if (screen !== SCREEN) return; list = pageStart('Enter test scores', ''); list.appendChild(el('div', 'err', e.error)); list.appendChild(backButton('Back to my classes', loadScores)); });
 }
 
 function scoreForm(f, done) {
-  var list = pageStart(f.cls + ' · test scores', 'Module ' + f.cycle + '.' + f.module + ' · test teacher ' + f.testTeacher);
+  var list = pageStart(f.cls + ' · test scores', 'Module ' + f.cycle + '.' + f.module);
   var top = el('div', 'actions'); top.appendChild(backButton('Back to my classes', loadScores)); list.appendChild(top);
   if (done) { var dl = el('div', 'resline', done.line.replace(/ Undo: HUB-\S+$/, '')); undoLine(dl, done.op, function (msg) { openScores(f.cls, { line: msg, op: '' }); }); list.appendChild(dl); }
   if (f.note) list.appendChild(el('div', 'prob', f.note));
-  var c = el('div', 'card');
+  var allIn = f.students.every(function (x) { return x.entered; });
+  list.appendChild(respLine(allIn ? 'Entered by' : 'To enter scores', f.testTeacher, f.testSession, f.mine, allIn));
+  var c = el('div', 'setup');
+  c.appendChild(el('div', 'st', 'Test setup · for the whole class'));
   c.appendChild(el('label', 'f', 'Test date'));
   var date = el('input', 'datein'); date.type = 'date'; date.value = f.testDate || ''; c.appendChild(date);
-  c.appendChild(el('div', 'hint', 'Number of questions in each part (0 if the test had none):'));
+  c.appendChild(el('div', 'max', 'Fill in the maximum score for each test section below (0 if the test doesn\'t have that section):'));
   var g = el('div', 'grid'), counts = {};
   [['lis', 'Listening'], ['read', 'Reading'], ['vg', 'V/G']].forEach(function (k) {
-    var w = el('div'); w.appendChild(el('label', '', k[1] + ' questions'));
+    var w = el('div'); w.appendChild(el('label', '', k[1]));
     var i = el('input'); i.type = 'number'; i.min = 0; i.step = 1; i.inputMode = 'numeric'; i.value = f.counts[k[0]] === '' || f.counts[k[0]] == null ? '' : f.counts[k[0]];
     counts[k[0]] = i; w.appendChild(i); g.appendChild(w);
   });
   c.appendChild(g);
   list.appendChild(c);
 
+  list.appendChild(heading('Student scores', f.students.length));
   var sc = el('div', 'card'), rows = [];
   f.students.forEach(function (s) {
     var r = el('div', 'srow');
@@ -751,12 +835,14 @@ function scoreForm(f, done) {
       status.appendChild(box);
       return;
     }
+    var screen = SCREEN;
     save.disabled = true; save.textContent = 'Saving…';
     call({ action: 'saveScores', cls: f.cls, cycle: f.cycle, module: f.module, formId: f.formId, testDate: date.value,
       counts: { lis: counts.lis.value, read: counts.read.value, vg: counts.vg.value }, students: students }, function (r) {
-      if (PAGE !== 'scores') return;
+      if (r.op) { forgetModules(); askModules(); }
+      if (screen !== SCREEN) return;
       if (!r.op) { save.disabled = false; save.textContent = 'Save scores'; status.innerHTML = ''; status.appendChild(el('div', 'resline', r.line)); return; }
-      openScores(f.cls, r);
+      if (r.form) scoreForm(r.form, r); else openScores(f.cls, r);
     }, function (e) { save.disabled = false; save.textContent = 'Save scores'; showErr(status, e); });
   }
   save.onclick = function () { send(false); };
@@ -773,24 +859,24 @@ var FIN_HELP = [
 ];
 
 function loadFinalise() {
-  var list = pageStart('Finalise module', 'Loading your classes…');
-  call({ action: 'finaliseList' }, function (rows) {
-    if (PAGE !== 'finalise') return;
-    list = pageStart('Finalise module', rows.length ? plural(rows.length, 'class', 'classes') + ' ready to finalise' : 'No class is ready to finalise');
+  showList('finalise', 'finalise', 'Finalise module', function (rows) {
+    var left = rows.filter(function (r) { return !r.finalised; }).length;
+    var list = pageStart('Finalise module', left ? plural(left, 'class', 'classes') + ' to finalise' : 'Everything is finalised');
     list.appendChild(help(FIN_HELP));
-    if (!rows.length) { var e = el('div', 'empty'); e.appendChild(el('b', '', 'Nothing to finalise right now.')); e.appendChild(document.createTextNode('A class shows here from the day of its module\'s last session.')); list.appendChild(e); return; }
-    rows.forEach(function (r) {
-      list.appendChild(classCard(r.cls, r.cycle + '.' + r.module, ['Module ended ' + niceDate(r.lastDate),
-        !r.rows82 ? 'Test scores not entered yet (' + r.testTeacher + ')' : r.scoresIn ? 'Test scores are in' : 'Some test scores missing (' + r.testTeacher + ')'],
-        'Check and finalise', function () { openFinalise(r.cls); }));
-    });
-  }, function (e) { if (PAGE === 'finalise') showMsg(e.error || 'Something went wrong. Please press Refresh.'); });
+    twoGroups(list, rows, function (r) { return r.finalised; }, ['Still to finalise', 'Already finalised'],
+      'Nothing to finalise right now. A class shows here from the day of its module\'s last session.', function (r, finished) {
+        return classCard(r.cls, r.cycle + '.' + r.module, ['Module ended ' + niceDate(r.lastDate),
+          !r.rows82 ? 'Test scores not entered yet (' + r.testTeacher + ')' : r.scoresIn ? 'Test scores are in' : 'Some test scores missing (' + r.testTeacher + ')'],
+          finished ? 'View' : 'Check and finalise', function () { openFinalise(r.cls); },
+          respLine(finished ? 'Finalised by' : 'To finalise', r.finaliseTeacher, r.lastSession, r.mine, finished), finished);
+      });
+  });
 }
 
 function openFinalise(cls, notice) {
-  var list = pageStart('Finalise module', 'Checking Classroom and attendance for ' + cls + '…');
-  call({ action: 'finalisePreview', cls: cls }, function (p) { if (PAGE === 'finalise') preview(p, notice); },
-    function (e) { if (PAGE !== 'finalise') return; list = pageStart('Finalise module', ''); list.appendChild(el('div', 'err', e.error)); list.appendChild(backButton('Back to my classes', loadFinalise)); });
+  var list = pageStart('Finalise module', 'Checking Classroom and attendance for ' + cls + '…'), screen = SCREEN;
+  call({ action: 'finalisePreview', cls: cls }, function (p) { if (screen === SCREEN) preview(p, notice); },
+    function (e) { if (screen !== SCREEN) return; list = pageStart('Finalise module', ''); list.appendChild(el('div', 'err', e.error)); list.appendChild(backButton('Back to my classes', loadFinalise)); });
 }
 
 function cellText(k, c) {
@@ -807,6 +893,7 @@ function preview(p, notice) {
   var list = pageStart(p.cls + ' · finalise ' + p.cycle + '.' + p.module, 'Module ended ' + niceDate(p.last) + ' · ' + (p.classroom ? p.classroom.name : 'no Classroom class found'));
   var top = el('div', 'actions'); top.appendChild(backButton('Back to my classes', loadFinalise)); list.appendChild(top);
   if (notice) list.appendChild(notice);
+  list.appendChild(respLine(p.finalised ? 'Finalised by' : 'To finalise', p.finaliseTeacher, p.lastSession, p.mine, p.finalised));
   if (p.problems.length) {
     list.appendChild(heading('Check these first', p.problems.length, 'overdue'));
     p.problems.forEach(function (x) {
@@ -846,9 +933,11 @@ function preview(p, notice) {
   if (p.addRows) list.appendChild(el('div', 'hint', 'This module has no 8.2 rows yet, so finalising adds one row per student. ' + p.testTeacher + ' still needs to enter the test scores.'));
   var status = el('div', ''); list.appendChild(status);
   go.onclick = function () {
+    var screen = SCREEN;
     go.disabled = true; go.textContent = 'Writing…';
     call({ action: 'finalise', cls: p.cls, planId: p.planId }, function (r) {
-      if (PAGE !== 'finalise') return;
+      if (r.op) { forgetModules(); askModules(); }
+      if (screen !== SCREEN) return;
       if (r.changed) { preview(r.preview, el('div', 'prob', 'Something changed while you were looking (a grade or a cell). Here is the fresh preview: please check it and press Finalise again.')); return; }
       var res = el('div', 'resline', r.line.replace(/ Undo: HUB-\S+$/, ''));
       undoLine(res, r.op, function (msg) { openFinalise(p.cls, el('div', 'resline', msg)); });
@@ -905,7 +994,7 @@ function pairCard(p, q) {
 
 function showErr(c, e) { var x = el('div', 'err', (e && e.error) || 'Could not save. Please try again.'); c.appendChild(x); setTimeout(function () { x.remove(); }, 6000); }
 
-document.getElementById('refresh').onclick = route;
+document.getElementById('refresh').onclick = function () { forgetModules(); route(); };
 Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
   b.onclick = function () { var p = b.getAttribute('data-page'); if (location.hash.replace('#', '') === p) route(); else location.hash = p; };
 });
