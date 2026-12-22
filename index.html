@@ -93,6 +93,38 @@
   .pick a.toggle { font-size:13px; color:var(--blue); cursor:pointer; text-decoration:underline; }
   .small { font-size:14px; padding:10px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .small b { font-weight:700; }
+  .nav { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 12px; }
+  .nav button { padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:13px; font-weight:600; cursor:pointer; }
+  .nav button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .nav .grp { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 2px 0 8px; }
+  details.help { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:0 0 12px; font-size:14px; }
+  details.help summary { cursor:pointer; font-weight:600; color:var(--green); }
+  details.help ol { margin:8px 0 4px; padding-left:20px; } details.help li { margin:4px 0; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:8px; }
+  .grid label { font-size:12px; color:var(--muted); display:block; }
+  .grid input, .datein { width:100%; padding:8px 9px; border:1px solid #cfd8d3; border-radius:8px; font-size:15px; background:#fff; }
+  .grid input[disabled] { background:#f3f5f4; color:var(--muted); }
+  .srow { border-top:1px solid var(--line); padding:12px 0; }
+  .srow:first-of-type { border-top:none; }
+  .srow .nm { display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:700; }
+  .srow .nm .c { color:var(--muted); font-weight:400; font-size:13px; margin-left:6px; }
+  .srow label.ab { font-weight:400; font-size:14px; display:flex; align-items:center; gap:6px; }
+  .srow .lock { font-size:12px; color:var(--muted); margin-top:4px; }
+  .srow textarea { width:100%; margin-top:8px; padding:8px 9px; border:1px solid #cfd8d3; border-radius:8px; font-size:14px; min-height:54px; resize:vertical; background:#fff; }
+  .srow textarea[disabled] { background:#f3f5f4; color:var(--muted); }
+  .remind { background:var(--amber-bg); color:#5c3a00; border-radius:10px; padding:12px 14px; margin-top:10px; font-size:14px; }
+  .remind b { display:block; margin-bottom:4px; }
+  .prob { padding:9px 12px; border-radius:8px; background:var(--amber-bg); color:#5c3a00; font-size:14px; margin-bottom:6px; }
+  .prob.red { background:var(--red-bg); color:var(--red); }
+  .prob a { color:inherit; font-weight:600; }
+  .facts { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:14px; margin-top:4px; }
+  .facts b { font-weight:700; }
+  .cells { font-size:13px; color:var(--muted); margin-top:6px; }
+  .cells .w { color:var(--green); font-weight:600; } .cells .k { color:var(--amber); font-weight:600; }
+  .pair { display:flex; gap:12px; align-items:center; margin:10px 0; }
+  .pair img { width:56px; height:56px; border-radius:50%; object-fit:cover; background:#e4e9e6; flex:none; }
+  .pair .who2 { font-size:15px; }
+  .resline { background:var(--green-bg); color:var(--green); border-radius:8px; padding:10px 12px; font-size:14px; font-weight:600; margin-top:10px; }
   @media (max-width:480px) {
     .tiles { gap:6px; } .tile { padding:10px; } .tile .n { font-size:22px; } .tile .l { font-size:12px; }
     .name { font-size:17px; } .head { flex-direction:column; gap:6px; } .sess { text-align:left; }
@@ -112,6 +144,12 @@
       <button class="refresh" id="signout">Sign out</button>
     </div>
   </header>
+  <div class="nav" id="nav" style="display:none">
+    <button data-page="">My tasks</button>
+    <span class="grp">Module Tests &amp; Finalisation</span>
+    <button data-page="scores">Enter test scores</button>
+    <button data-page="finalise">Finalise module</button>
+  </div>
   <div id="tiles" class="tiles" style="display:none"></div>
   <div class="bar" id="bar" style="display:none">
     <select id="filter" style="display:none"></select>
@@ -168,6 +206,7 @@ function showSignIn(problem) {
   document.getElementById('title').textContent = 'Tre Xanh SSA & FB Tracker';
   document.getElementById('foot').textContent = '';
   document.getElementById('top').style.display = 'none';
+  document.getElementById('nav').style.display = 'none';
   var f = document.getElementById('filter'); f.innerHTML = ''; f.style.display = 'none';
   showMsg('');
   var list = document.getElementById('list'); list.innerHTML = '';
@@ -225,12 +264,27 @@ function start() {
   document.getElementById('top').style.display = '';
   document.getElementById('foot').textContent = 'Signed in as ' + PASS.email + ' until ' +
     new Date(PASS.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  load();
+  document.getElementById('nav').style.display = '';
+  route();
+}
+
+// ---------- pages: My tasks, Enter test scores, Finalise module ----------
+
+var PAGE = '';   // '' = My tasks, 'scores', 'finalise'
+
+function route() {
+  var h = (location.hash || '').replace('#', '');
+  PAGE = h === 'scores' || h === 'finalise' ? h : '';
+  Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.className = b.getAttribute('data-page') === PAGE ? 'on' : ''; });
+  if (PAGE === 'scores') loadScores();
+  else if (PAGE === 'finalise') loadFinalise();
+  else load();
 }
 
 function load() {
   document.getElementById('sub').textContent = 'Checking Classroom…';
   call({ action: 'list' }, function (d) { DATA = d; render(); }, function (e) {
+    if (PAGE) return;
     showMsg(e.error || 'Something went wrong. Please press Refresh.');
   });
 }
@@ -245,6 +299,8 @@ function showMsg(t) {
 
 function render() {
   var d = DATA;
+  if (PAGE) return;
+  document.getElementById('filter').style.display = d.all ? '' : 'none';
   document.getElementById('title').textContent = d.all ? 'All teachers' : 'Hi ' + d.teacher;
   var f = document.getElementById('filter');
   if (d.all && !f.options.length) {
@@ -536,9 +592,324 @@ function noLine(q) {
   return w;
 }
 
+/** Clears the screen for one of the Module Tests & Finalisation pages. */
+function pageStart(title, sub) {
+  document.getElementById('title').textContent = title;
+  document.getElementById('sub').textContent = sub || '';
+  document.getElementById('tiles').style.display = 'none';
+  document.getElementById('bar').style.display = 'none';
+  var list = document.getElementById('list'); list.innerHTML = '';
+  return list;
+}
+
+function help(steps) {
+  var d = el('details', 'help'); d.appendChild(el('summary', '', 'How this works'));
+  var ol = el('ol'); steps.forEach(function (s) { ol.appendChild(el('li', '', s)); }); d.appendChild(ol);
+  return d;
+}
+
+function niceDate(key) {
+  if (!key) return '';
+  var p = key.split('-');
+  return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 5)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
+function backButton(text, onclick) { var b = el('button', 'btn', text); b.onclick = onclick; return b; }
+
+/** A class to pick: course, module, a line about it and an Open button. */
+function classCard(cls, module, lines, button, onclick) {
+  var c = el('div', 'card');
+  var head = el('div', 'head');
+  var who = el('div');
+  who.appendChild(el('div', 'name', lines[0]));
+  lines.slice(1).forEach(function (l) { who.appendChild(el('div', 'code', l)); });
+  head.appendChild(who);
+  head.appendChild(sessBox(cls, module));
+  c.appendChild(head);
+  var act = el('div', 'actions'); var b = el('button', 'btn primary', button); b.onclick = onclick; act.appendChild(b); c.appendChild(act);
+  return c;
+}
+
+function undoLine(box, op, after) {
+  if (!op) return;
+  var u = el('a', '', 'Undo');
+  box.appendChild(u);
+  u.onclick = function (ev) {
+    if (ev) ev.preventDefault();
+    u.textContent = 'Undoing…';
+    call({ action: 'hubUndo', op: op }, function (r) {
+      var msg = r.left && r.left.length ? 'Taken back, except: ' + r.left.join('; ') : 'Taken back.';
+      box.textContent = msg;
+      if (after) after(msg);
+    }, function (e) { u.textContent = 'Undo'; showErr(box, e); });
+  };
+}
+
+// ---------- Enter test scores ----------
+
+var SCORE_HELP = [
+  'Pick your class. It shows here from the day of the test (session 5, or session 7 for TTP) until the module is finalised.',
+  'Check the test date and the number of questions in each part (they start from the class\'s last test). Use 0 for a part the test did not have.',
+  'Type each student\'s Listening, Reading and V/G scores. Halves are fine. Tick Absent for a student who missed the test: they get 0 and "Absent".',
+  'Write each student\'s feedback in the box under their scores. If you save without it, the page reminds you; you can save anyway and add the feedback later.',
+  'A student you leave blank is not saved, so you can come back later for them.',
+  'Press Save scores. You can change your own scores until the module is finalised; after that, ask Hoàng Thiện.'
+];
+
+function loadScores() {
+  var list = pageStart('Enter test scores', 'Loading your classes…');
+  call({ action: 'scoreList' }, function (rows) {
+    if (PAGE !== 'scores') return;
+    list = pageStart('Enter test scores', rows.length ? plural(rows.length, 'class', 'classes') + ' waiting for scores' : 'No class is waiting for scores');
+    list.appendChild(help(SCORE_HELP));
+    if (!rows.length) { var e = el('div', 'empty'); e.appendChild(el('b', '', 'Nothing to enter right now.')); e.appendChild(document.createTextNode('A class shows here from the day of its test.')); list.appendChild(e); return; }
+    rows.forEach(function (r) {
+      list.appendChild(classCard(r.cls, r.cycle + '.' + r.module, ['Test on ' + niceDate(r.testDate),
+        r.entered + ' of ' + plural(r.students, 'student', 'students') + ' entered · ' + r.testTeacher],
+        r.entered ? 'Open' : 'Enter scores', function () { openScores(r.cls); }));
+    });
+  }, function (e) { if (PAGE === 'scores') showMsg(e.error || 'Something went wrong. Please press Refresh.'); });
+}
+
+function openScores(cls, done) {
+  var list = pageStart('Enter test scores', 'Loading ' + cls + '…');
+  call({ action: 'scoreForm', cls: cls }, function (f) { if (PAGE === 'scores') scoreForm(f, done); },
+    function (e) { if (PAGE !== 'scores') return; list = pageStart('Enter test scores', ''); list.appendChild(el('div', 'err', e.error)); list.appendChild(backButton('Back to my classes', loadScores)); });
+}
+
+function scoreForm(f, done) {
+  var list = pageStart(f.cls + ' · test scores', 'Module ' + f.cycle + '.' + f.module + ' · test teacher ' + f.testTeacher);
+  var top = el('div', 'actions'); top.appendChild(backButton('Back to my classes', loadScores)); list.appendChild(top);
+  if (done) { var dl = el('div', 'resline', done.line.replace(/ Undo: HUB-\S+$/, '')); undoLine(dl, done.op, function (msg) { openScores(f.cls, { line: msg, op: '' }); }); list.appendChild(dl); }
+  if (f.note) list.appendChild(el('div', 'prob', f.note));
+  var c = el('div', 'card');
+  c.appendChild(el('label', 'f', 'Test date'));
+  var date = el('input', 'datein'); date.type = 'date'; date.value = f.testDate || ''; c.appendChild(date);
+  c.appendChild(el('div', 'hint', 'Number of questions in each part (0 if the test had none):'));
+  var g = el('div', 'grid'), counts = {};
+  [['lis', 'Listening'], ['read', 'Reading'], ['vg', 'V/G']].forEach(function (k) {
+    var w = el('div'); w.appendChild(el('label', '', k[1] + ' questions'));
+    var i = el('input'); i.type = 'number'; i.min = 0; i.step = 1; i.inputMode = 'numeric'; i.value = f.counts[k[0]] === '' || f.counts[k[0]] == null ? '' : f.counts[k[0]];
+    counts[k[0]] = i; w.appendChild(i); g.appendChild(w);
+  });
+  c.appendChild(g);
+  list.appendChild(c);
+
+  var sc = el('div', 'card'), rows = [];
+  f.students.forEach(function (s) {
+    var r = el('div', 'srow');
+    var nm = el('div', 'nm'); var n = el('span', '', s.name || s.code); n.appendChild(el('span', 'c', s.code)); nm.appendChild(n);
+    var ab = el('label', 'ab'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = !!s.absent; cb.disabled = s.locked;
+    ab.appendChild(cb); ab.appendChild(document.createTextNode('Absent')); nm.appendChild(ab); r.appendChild(nm);
+    var gg = el('div', 'grid'), inp = {};
+    [['lis', 'Listening'], ['read', 'Reading'], ['vg', 'V/G']].forEach(function (k) {
+      var w = el('div'); w.appendChild(el('label', '', k[1]));
+      var i = el('input'); i.type = 'number'; i.min = 0; i.step = 0.5; i.inputMode = 'decimal';
+      i.value = s[k[0]] === '' || s[k[0]] == null || s.absent ? '' : s[k[0]]; i.disabled = s.locked || s.absent;
+      inp[k[0]] = i; w.appendChild(i); gg.appendChild(w);
+    });
+    var fb = el('textarea'); fb.placeholder = 'Feedback for ' + (s.name || s.code) + ' (what went well, what to review)';
+    fb.value = s.feedback || ''; fb.disabled = s.feedbackLocked || !!s.absent; fb.maxLength = 1000;
+    cb.onchange = function () {
+      ['lis', 'read', 'vg'].forEach(function (k) { inp[k].disabled = cb.checked; if (cb.checked) inp[k].value = ''; });
+      fb.disabled = s.feedbackLocked || cb.checked;
+    };
+    r.appendChild(gg);
+    r.appendChild(fb);
+    if (s.locked) r.appendChild(el('div', 'lock', 'Saved' + (s.savedBy ? ' (' + s.savedBy + ')' : '') + '. Only ' + (s.savedBy && s.savedBy !== 'typed in the sheet' ? s.savedBy + ' or ' : '') + 'Hoàng Thiện can change it.'));
+    else if (!s.inRoster) r.appendChild(el('div', 'lock', 'Has an 8.2 row for this module but no enrolment covering it.'));
+    sc.appendChild(r);
+    rows.push({ s: s, cb: cb, inp: inp, fb: fb });
+  });
+  list.appendChild(sc);
+  var act = el('div', 'actions');
+  var save = el('button', 'btn primary', 'Save scores');
+  act.appendChild(save); list.appendChild(act);
+  var status = el('div', ''); list.appendChild(status);
+  function send(sure) {
+    status.innerHTML = '';
+    var students = [];
+    rows.forEach(function (x) {
+      if (!x.s.locked) students.push({ code: x.s.code, absent: x.cb.checked, lis: x.inp.lis.value, read: x.inp.read.value, vg: x.inp.vg.value, feedback: x.fb.value });
+      else if (!x.s.feedbackLocked && x.fb.value.trim() && x.fb.value.trim() !== (x.s.feedback || '')) students.push({ code: x.s.code, feedbackOnly: true, feedback: x.fb.value });
+    });
+    // students with scores (typed now or saved) but no feedback: remind once, then let them save anyway
+    var missing = rows.filter(function (x) {
+      var hasScores = x.s.locked ? x.s.entered : ['lis', 'read', 'vg'].some(function (k) { return x.inp[k].value.trim() !== ''; });
+      return hasScores && !x.cb.checked && !x.s.feedbackLocked && !x.fb.value.trim();
+    });
+    if (missing.length && !sure) {
+      var box = el('div', 'remind');
+      box.appendChild(el('b', '', plural(missing.length, 'student has', 'students have') + ' no feedback yet'));
+      box.appendChild(document.createTextNode(missing.map(function (x) { return x.s.name || x.s.code; }).join(', ') +
+        '. You can save now and add the feedback later from this page.'));
+      var a = el('div', 'actions');
+      var anyway = el('button', 'btn primary', 'Save anyway'), back = el('button', 'btn', 'Go back and add it');
+      anyway.onclick = function () { send(true); };
+      back.onclick = function () { status.innerHTML = ''; missing[0].fb.focus(); };
+      a.appendChild(anyway); a.appendChild(back); box.appendChild(a);
+      status.appendChild(box);
+      return;
+    }
+    save.disabled = true; save.textContent = 'Saving…';
+    call({ action: 'saveScores', cls: f.cls, cycle: f.cycle, module: f.module, formId: f.formId, testDate: date.value,
+      counts: { lis: counts.lis.value, read: counts.read.value, vg: counts.vg.value }, students: students }, function (r) {
+      if (PAGE !== 'scores') return;
+      if (!r.op) { save.disabled = false; save.textContent = 'Save scores'; status.innerHTML = ''; status.appendChild(el('div', 'resline', r.line)); return; }
+      openScores(f.cls, r);
+    }, function (e) { save.disabled = false; save.textContent = 'Save scores'; showErr(status, e); });
+  }
+  save.onclick = function () { send(false); };
+}
+
+// ---------- Finalise module ----------
+
+var FIN_HELP = [
+  'Pick your class. It shows here from the day of the module\'s last session (session 6, or 8 for TTP) until it is finalised.',
+  'Read the problems first. Ungraded work: grade it in Classroom, then press Refresh. A name question: say whether the Classroom student is the same person.',
+  'Check each student\'s SSA total, sessions attended and diligence. "Will write" goes into 8.2; anything already filled in is left as it is.',
+  'Press Finalise. Only empty cells are written. If something changed while you were looking, you get a fresh preview instead.',
+  'If test scores are not in yet, finalising still works and the test teacher is reminded.'
+];
+
+function loadFinalise() {
+  var list = pageStart('Finalise module', 'Loading your classes…');
+  call({ action: 'finaliseList' }, function (rows) {
+    if (PAGE !== 'finalise') return;
+    list = pageStart('Finalise module', rows.length ? plural(rows.length, 'class', 'classes') + ' ready to finalise' : 'No class is ready to finalise');
+    list.appendChild(help(FIN_HELP));
+    if (!rows.length) { var e = el('div', 'empty'); e.appendChild(el('b', '', 'Nothing to finalise right now.')); e.appendChild(document.createTextNode('A class shows here from the day of its module\'s last session.')); list.appendChild(e); return; }
+    rows.forEach(function (r) {
+      list.appendChild(classCard(r.cls, r.cycle + '.' + r.module, ['Module ended ' + niceDate(r.lastDate),
+        !r.rows82 ? 'Test scores not entered yet (' + r.testTeacher + ')' : r.scoresIn ? 'Test scores are in' : 'Some test scores missing (' + r.testTeacher + ')'],
+        'Check and finalise', function () { openFinalise(r.cls); }));
+    });
+  }, function (e) { if (PAGE === 'finalise') showMsg(e.error || 'Something went wrong. Please press Refresh.'); });
+}
+
+function openFinalise(cls, notice) {
+  var list = pageStart('Finalise module', 'Checking Classroom and attendance for ' + cls + '…');
+  call({ action: 'finalisePreview', cls: cls }, function (p) { if (PAGE === 'finalise') preview(p, notice); },
+    function (e) { if (PAGE !== 'finalise') return; list = pageStart('Finalise module', ''); list.appendChild(el('div', 'err', e.error)); list.appendChild(backButton('Back to my classes', loadFinalise)); });
+}
+
+function cellText(k, c) {
+  var name = { P: 'SSA score', R: 'Attended', S: 'Diligence' }[k];
+  var v = function (x) { return x === true ? 'yes' : x === false ? 'no' : String(x); };
+  if (c.act === 'write') return { t: name + ': will write ' + v(c.value), cls: 'w' };
+  if (c.act === 'same') return { t: name + ': already ' + v(c.value) };
+  if (c.act === 'differs') return { t: name + ': keeps ' + v(c.now) + ' (worked out ' + v(c.value) + ')', cls: 'k' };
+  if (c.act === 'blocked') return { t: name + ': not written (' + c.why + ')', cls: 'k' };
+  return { t: name + ': left blank' + (c.why ? ' (' + c.why + ')' : '') };
+}
+
+function preview(p, notice) {
+  var list = pageStart(p.cls + ' · finalise ' + p.cycle + '.' + p.module, 'Module ended ' + niceDate(p.last) + ' · ' + (p.classroom ? p.classroom.name : 'no Classroom class found'));
+  var top = el('div', 'actions'); top.appendChild(backButton('Back to my classes', loadFinalise)); list.appendChild(top);
+  if (notice) list.appendChild(notice);
+  if (p.problems.length) {
+    list.appendChild(heading('Check these first', p.problems.length, 'overdue'));
+    p.problems.forEach(function (x) {
+      var d = el('div', 'prob' + (x.kind === 'ungraded' || x.kind === 'unmatched' ? ' red' : ''));
+      d.appendChild(document.createTextNode((x.student ? x.student + ': ' : '') + x.text + ' '));
+      if (x.link) { var a = el('a', '', 'Open in Classroom'); a.href = x.link; a.target = '_blank'; a.rel = 'noopener'; d.appendChild(a); }
+      list.appendChild(d);
+    });
+  }
+  p.pairings.forEach(function (q) { list.appendChild(pairCard(p, q)); });
+  list.appendChild(heading('Students', p.students.length));
+  var sc = el('div', 'card');
+  p.students.forEach(function (s) {
+    var r = el('div', 'srow');
+    var nm = el('div', 'nm'); var n = el('span', '', s.name || s.code); n.appendChild(el('span', 'c', s.code)); nm.appendChild(n); r.appendChild(nm);
+    var facts = el('div', 'facts');
+    var f = function (label, value) { var x = el('span'); x.appendChild(document.createTextNode(label + ' ')); x.appendChild(el('b', '', value)); facts.appendChild(x); };
+    f('SSA', s.ssaTotal === null ? '–' : String(s.ssaTotal));
+    f('Attended', s.attended === null ? '–' : String(s.attended));
+    f('Diligent', s.diligence === null ? '–' : s.diligence ? 'yes' : 'no');
+    r.appendChild(facts);
+    if (s.absentDates && s.absentDates.length) r.appendChild(el('div', 'lock', 'No attendance record (counted absent): ' + s.absentDates.map(niceDate).join(', ')));
+    var cells = el('div', 'cells');
+    ['P', 'R', 'S'].forEach(function (k, i) {
+      var ct = cellText(k, s.cells[k]);
+      if (i) cells.appendChild(document.createTextNode(' · '));
+      cells.appendChild(el('span', ct.cls || '', ct.t));
+    });
+    r.appendChild(cells);
+    sc.appendChild(r);
+  });
+  list.appendChild(sc);
+  var act = el('div', 'actions');
+  var go = el('button', 'btn primary', p.toWrite ? 'Finalise: write ' + plural(p.toWrite, 'cell', 'cells') : 'Nothing to write');
+  go.disabled = !p.toWrite;
+  act.appendChild(go); list.appendChild(act);
+  if (p.addRows) list.appendChild(el('div', 'hint', 'This module has no 8.2 rows yet, so finalising adds one row per student. ' + p.testTeacher + ' still needs to enter the test scores.'));
+  var status = el('div', ''); list.appendChild(status);
+  go.onclick = function () {
+    go.disabled = true; go.textContent = 'Writing…';
+    call({ action: 'finalise', cls: p.cls, planId: p.planId }, function (r) {
+      if (PAGE !== 'finalise') return;
+      if (r.changed) { preview(r.preview, el('div', 'prob', 'Something changed while you were looking (a grade or a cell). Here is the fresh preview: please check it and press Finalise again.')); return; }
+      var res = el('div', 'resline', r.line.replace(/ Undo: HUB-\S+$/, ''));
+      undoLine(res, r.op, function (msg) { openFinalise(p.cls, el('div', 'resline', msg)); });
+      act.style.display = 'none';
+      status.appendChild(res);
+      if (r.open && r.open.length) {
+        status.appendChild(el('div', 'hint', 'Still open:'));
+        r.open.forEach(function (o) {
+          var d = el('div', 'prob'); d.appendChild(document.createTextNode(o.text + ' '));
+          if (o.link) { var a = el('a', '', 'Open in Classroom'); a.href = o.link; a.target = '_blank'; a.rel = 'noopener'; d.appendChild(a); }
+          status.appendChild(d);
+        });
+      }
+    }, function (e) { go.disabled = false; go.textContent = 'Finalise: write ' + plural(p.toWrite, 'cell', 'cells'); showErr(status, e); });
+  };
+}
+
+/** "Is this the same student?": one Classroom student at a time, best guess first. */
+function pairCard(p, q) {
+  var c = el('div', 'card k-fb');
+  var badges = el('div', 'badges'); badges.appendChild(el('span', 'badge fb', 'Name check')); c.appendChild(badges);
+  var body = el('div'); c.appendChild(body);
+  var i = 0;
+  function show() {
+    body.innerHTML = '';
+    var cand = q.candidates[i];
+    if (!cand) {
+      body.appendChild(el('div', 'q', 'No other Classroom student in ' + p.cls + ' could be ' + q.name + '.'));
+      body.appendChild(el('div', 'hint', q.name + '\'s SSA score stays blank. Hoàng Thiện can sort it out.'));
+      return;
+    }
+    body.appendChild(el('div', 'q', 'In ' + p.cls + ', is this Classroom student the same person as ' + q.name + ' (' + q.code + ')?'));
+    var pr = el('div', 'pair');
+    var img = el('img'); img.alt = ''; if (cand.photo) img.src = cand.photo; pr.appendChild(img);
+    var w = el('div', 'who2'); w.appendChild(el('b', '', cand.name || 'No name in Classroom')); w.appendChild(el('div', 'code', 'Name in Classroom'));
+    pr.appendChild(w); body.appendChild(pr);
+    var act = el('div', 'actions');
+    var yes = el('button', 'btn primary', 'Yes, same student'), no = el('button', 'btn', 'No'), ns = el('button', 'btn', 'Not sure');
+    act.appendChild(yes); act.appendChild(no); act.appendChild(ns); body.appendChild(act);
+    function answer(a, b) {
+      yes.disabled = no.disabled = ns.disabled = true; b.textContent = 'Saving…';
+      call({ action: 'pairStudent', cls: p.cls, code: q.code, userId: cand.userId, answer: a }, function (r) {
+        if (a === 'yes') { openFinalise(p.cls, el('div', 'resline', r.line)); return; }
+        body.innerHTML = ''; body.appendChild(el('div', 'done', r.line));
+      }, function (e) { yes.disabled = no.disabled = ns.disabled = false; b.textContent = { yes: 'Yes, same student', notsure: 'Not sure' }[a]; showErr(body, e); });
+    }
+    yes.onclick = function () { answer('yes', yes); };
+    no.onclick = function () { i++; show(); };   // nothing to save: a Yes settles it
+    ns.onclick = function () { answer('notsure', ns); };
+  }
+  show();
+  return c;
+}
+
 function showErr(c, e) { var x = el('div', 'err', (e && e.error) || 'Could not save. Please try again.'); c.appendChild(x); setTimeout(function () { x.remove(); }, 6000); }
 
-document.getElementById('refresh').onclick = load;
+document.getElementById('refresh').onclick = route;
+Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
+  b.onclick = function () { var p = b.getAttribute('data-page'); if (location.hash.replace('#', '') === p) route(); else location.hash = p; };
+});
+window.addEventListener('hashchange', function () { if (PASS) route(); });
 document.getElementById('signout').onclick = function () { signOut(); };
 // signed out (or in as someone else) in another tab: follow along
 window.addEventListener('storage', function (e) { if (e.key === STORE || e.key === null) location.reload(); });
