@@ -496,7 +496,7 @@ function card(it) {
 
   if (it.needsReturn) {
     var w = el('div', 'when' + (over ? ' over' : ''));
-    w.textContent = it.due ? (over ? 'Return was due ' + it.due : 'Return by ' + it.due) : 'No return deadline found';
+    w.textContent = it.due ? (over ? 'Return was due ' + it.due : 'Return by ' + it.due) : it.fresh ? 'Handed in since the last check' : 'No return deadline found';
     if (it.late) w.appendChild(el('span', 'plain', ' · handed in late'));
     c.appendChild(w);
   }
